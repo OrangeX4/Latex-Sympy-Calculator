@@ -22,30 +22,31 @@ PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!
 
 ## Install
 
-**IT IS IMPORTANT!**  
-**IT IS IMPORTANT!**  
-**IT IS IMPORTANT!**  
+Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy) library in the same interpreter that VS Code uses. Python 3.12 is tested with latex2sympy2 1.9.1.
 
-Before you use the extension, please install python and two python modules: `latex2sympy` and `Flask`.
-
-Install **Python** in [Python.org](https://www.python.org/), and then install **NECESSARY modules** by running:
-
-```
-pip install latex2sympy2
-pip install Flask
+```sh
+python3 -m pip install latex2sympy2
+python3 -c "import latex2sympy2; print(latex2sympy2.latex2latex('1+2'))"
 ```
 
-If you have installed it, you can run the code in terminal to test if you have installed it successfully.
+On Windows, use `python` instead of `python3`. If your system Python does not permit package installation, use a virtual environment:
 
-```
-python
-
-# Get into python environment
-import latex2sympy2
-import flask
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install latex2sympy2
 ```
 
-If you want to use this extension in `Remote - SSH` or `Remote - WSL`, please **uninstall the original extension** and reinstall it in the remote server.
+On Windows, the virtual environment interpreter is `.venv\Scripts\python.exe`.
+
+In VS Code settings, set the applicable option to the full path of your Python executable:
+
+- `latex-sympy-calculator.mac`
+- `latex-sympy-calculator.linux`
+- `latex-sympy-calculator.windows`
+
+The extension starts its private calculator process on the first command. No Flask dependency, manual server startup, port configuration, or automatic pip upgrades are needed. Changing the configured interpreter starts a new calculator session. Variables are stored only for the lifetime of the session.
+
+For Remote - SSH or Remote - WSL, install the extension and Python dependency on the remote host. For startup errors, check the calculator's Output channel and verify the Python executable and library in that environment.
 
 ## Usage
 
@@ -205,7 +206,7 @@ I
 
 You can calculate a python expression by `Shift + Ctrl + Alt + P`.
 
-**You can use all sympy expression in it.**
+**You can use SymPy expressions in it.** This command runs the selected Python code in your configured interpreter and requires a trusted workspace and explicit confirmation. Only run expressions you trust.
 
 For example, you can get variances you assigned by:
 
