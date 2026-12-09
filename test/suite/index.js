@@ -1,42 +1,16 @@
-const path = require('path');
-const Mocha = require('mocha');
-const glob = require('glob');
+const assert = require('node:assert/strict')
+const vscode = require('vscode')
 
-function run() {
-	// Create the mocha test
-	const mocha = new Mocha({
-		ui: 'tdd',
-		color: true
-	});
-
-	const testsRoot = path.resolve(__dirname, '..');
-
-	return new Promise((c, e) => {
-		glob('**/**.test.js', { cwd: testsRoot }, (err, files) => {
-			if (err) {
-				return e(err);
-			}
-
-			// Add files to the test suite
-			files.forEach(f => mocha.addFile(path.resolve(testsRoot, f)));
-
-			try {
-				// Run the mocha test
-				mocha.run(failures => {
-					if (failures > 0) {
-						e(new Error(`${failures} tests failed.`));
-					} else {
-						c();
-					}
-				});
-			} catch (err) {
-				console.error(err);
-				e(err);
-			}
-		});
-	});
+async function run() {
+    const document = await vscode.workspace.openTextDocument({ content: '1+2' })
+    const editor = await vscode.window.showTextDocument(document)
+    editor.selection = new vscode.Selection(0, 0, 0, 3)
+    const setting = { darwin: 'mac', linux: 'linux', win32: 'windows' }[process.platform]
+    const python = process.env.PYTHON_FOR_TESTS
+    if (!python) throw new Error('Set PYTHON_FOR_TESTS to an interpreter with latex2sympy2 installed.')
+    await vscode.workspace.getConfiguration('latex-sympy-calculator').update(setting, python, true)
+    await vscode.commands.executeCommand('latex-sympy-calculator.equal')
+    assert.equal(document.getText(), '1+2 = 3')
 }
 
-module.exports = {
-	run
-};
+module.exports = { run }

@@ -1,349 +1,143 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 const vscode = require('vscode')
+const { CalculatorWorker } = require('./worker')
 
-// this method is called when your extension is activated
-// your extension is activated the very first time the command is executed
+const prefix = 'latex-sympy-calculator'
+const platformSetting = {
+    darwin: 'mac',
+    linux: 'linux',
+    win32: 'windows'
+}
+let worker
 
-const os = require('os')
-const platform = os.platform()
-let py
-
-/**
- * @param {vscode.ExtensionContext} context
- */
 function activate(context) {
-    const { exec, spawn } = require('child_process')
-    const http = require('http')
-    
-    const port = 7395
+    const key = platformSetting[process.platform]
+    const output = vscode.window.createOutputChannel('Latex Sympy Calculator')
+    context.subscriptions.push(output)
 
-    let python_path = ''
-
-    switch (platform) {
-        case 'darwin':
-            python_path = vscode.workspace.getConfiguration('latex-sympy-calculator').get('mac')
-            break;
-        case 'linux':
-            python_path = vscode.workspace.getConfiguration('latex-sympy-calculator').get('linux')
-            break;
-        case 'win32':
-            python_path = vscode.workspace.getConfiguration('latex-sympy-calculator').get('windows')
-            break;
-        default:
-            vscode.window.showErrorMessage('Unknown operate system.')
-            return
+    function trusted() {
+        if (vscode.workspace.isTrusted === false) {
+            vscode.window.showWarningMessage('Latex Sympy Calculator requires a trusted workspace.')
+            return false
+        }
+        return true
     }
 
-    // run auto update
-    exec(python_path + ' -m pip install --upgrade latex2sympy2', (err, stdout, stderr) => {
-        
-        if (err) {
-            console.log(err)
+    async function request(command, data) {
+        if (!trusted()) throw new Error('Workspace is not trusted.')
+        if (!key) throw new Error('Unsupported operating system.')
+        const executable = vscode.workspace.getConfiguration(prefix).get(key)
+        if (typeof executable !== 'string' || !executable.trim()) {
+            throw new Error('Configure the Python executable in Latex Sympy Calculator settings.')
         }
-        
-        if (stderr) {
-            console.log(stderr)
+        if (!worker || worker.executable !== executable) {
+            if (worker) worker.dispose()
+            worker = new CalculatorWorker(executable, context.asAbsolutePath('server.py'))
         }
-        
-        if (stdout) {
-            console.log(stdout)
-        }
-    })
-    
-    // run server
-    py = spawn(python_path, [context.asAbsolutePath("server.py")])
+        return worker.request(command, data)
+    }
 
-    py.on('error', (err) => {
-        console.log(err)
-        vscode.window.showErrorMessage('Running python failed... Please read the guide and make sure you have install "python", "latex2sympy2" and "Flask"')
-    })
-    
-    py.on('exit', (code) => {
-        console.log(`Exit Code: ${code}`)
-        vscode.window.showErrorMessage('Running python failed... Please make sure you have "latex2sympy2 >= 1.8.0" and "Flask"')
-        vscode.window.showErrorMessage('You can update it by "pip install --upgrade latex2sympy2" and reboot your computer')
-    })
+    function errorMessage(error) {
+        output.appendLine(error.message || String(error))
+        vscode.window.showErrorMessage(
+            'Latex Sympy Calculator: ' + (error.message || String(error)).split('\n')[0] +
+            ' Check your Python setting and install latex2sympy2 in that interpreter.',
+            'Show Output'
+        ).then(choice => {
+            if (choice === 'Show Output') output.show()
+        })
+    }
 
-    /**
-     * @param {string} data
-     * @param {string} path
-     * @param {function} onSuccess
-     * @param {function} onError
-     */
-    function post(data, path, onSuccess, onError) {
-        const _data = JSON.stringify({ data: data })
-
-        const options = {
-            hostname: '127.0.0.1',
-            port: port,
-            path: path,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': _data.length
+    function register(name, callback) {
+        context.subscriptions.push(vscode.commands.registerCommand(prefix + '.' + name, async () => {
+            if (!trusted()) return
+            try {
+                await callback()
+            } catch (error) {
+                errorMessage(error)
             }
+        }))
+    }
+
+    function capture() {
+        const editor = vscode.window.activeTextEditor
+        if (!editor) return undefined
+        return { editor, selection: editor.selection, version: editor.document.version }
+    }
+
+    async function apply(target, editCallback) {
+        if (vscode.window.activeTextEditor !== target.editor ||
+            target.editor.document.version !== target.version ||
+            !target.editor.selection.isEqual(target.selection)) {
+            vscode.window.showWarningMessage('Document or selection changed while calculating. Please retry.')
+            return
         }
-
-        const req = http.request(options, res => {
-            res.on('data', data => {
-                const result = JSON.parse(data)
-                if (result.error) {
-                    onError(result.error)
-                } else {
-                    onSuccess(result.data)
-                }
-            })
-        })
-
-        req.on('error', () => {
-            vscode.window.showInformationMessage('Activating the server...\nPlease retry for a moment.')
-        })
-
-        req.write(_data)
-        req.end()
-    }
-
-    /**
-     * @param {string} path
-     * @param {function} onSuccess
-     */
-    function get(path, onSuccess) {
-        const options = {
-            hostname: '127.0.0.1',
-            port: port,
-            path: path,
-            method: 'GET'
+        if (!await target.editor.edit(editCallback)) {
+            vscode.window.showWarningMessage('Could not apply the calculator result. Please retry.')
         }
-
-        const req = http.request(options, res => {
-            res.on('data', data => {
-                const result = JSON.parse(data)
-                onSuccess(result)
-            })
-        })
-
-        req.on('error', () => {
-            vscode.window.showInformationMessage('Activating the server...\r\nPlease try it again.')
-        })
-
-        req.end()
     }
 
-    /**
-     * @param {string} latex
-     * @param {function} onSuccess
-     * @param {function} onError
-     */
-    function sendLatex(latex, onSuccess, onError) {
-        post(latex, '/latex', onSuccess, onError)
+    function transform(name, operation, append) {
+        register(name, async () => {
+            const target = capture()
+            if (!target || target.selection.isEmpty) return
+            const text = target.editor.document.getText(target.selection)
+            if (operation === 'python') {
+                const choice = await vscode.window.showWarningMessage(
+                    'Calculate Python expression runs the selected Python in your local interpreter. Continue only if you trust this expression.',
+                    { modal: true }, 'Run Python'
+                )
+                if (choice !== 'Run Python' || !trusted()) return
+                if (vscode.window.activeTextEditor !== target.editor ||
+                    target.editor.document.version !== target.version ||
+                    !target.editor.selection.isEqual(target.selection)) return
+            }
+            const data = await request(operation, text)
+            await apply(target, edit => {
+                if (append !== undefined) edit.insert(target.selection.end, append + data)
+                else edit.replace(target.selection, data)
+            })
+        })
     }
-    function sendMatrixRawEchelonForm(latex, onSuccess, onError) {
-        post(latex, '/matrix-raw-echelon-form', onSuccess, onError)
-    }
-    function sendNumerical(latex, onSuccess, onError) {
-        post(latex, '/numerical', onSuccess, onError)
-    }
-    function sendFactor(latex, onSuccess, onError) {
-        post(latex, '/factor', onSuccess, onError)
-    }
-    function sendExpand(latex, onSuccess, onError) {
-        post(latex, '/expand', onSuccess, onError)
-    }
 
+    transform('equal', 'latex', ' = ')
+    transform('matrix-raw-echelon-form', 'matrix-raw-echelon-form', ' \\to ')
+    transform('numerical', 'numerical')
+    transform('factor', 'factor')
+    transform('expand', 'expand')
+    transform('replace', 'latex')
+    transform('python', 'python', ' = ')
 
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.equal', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
+    register('define', async () => {
+        const target = capture()
+        if (!target || target.selection.isEmpty) return
+        const text = target.editor.document.getText(target.selection)
+        await request('latex', text)
+        vscode.window.showInformationMessage('Define: ' + text)
+    })
 
-            sendLatex(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                    edit.insert(selection.end, ' = ' + data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
+    register('variances', async () => {
+        const target = capture()
+        if (!target) return
+        const data = await request('variances')
+        const newline = target.editor.document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n'
+        const result = newline + Object.keys(data).map(key => key + ' = ' + data[key]).join(newline)
+        await apply(target, edit => edit.insert(target.selection.end, result))
+    })
 
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.matrix-raw-echelon-form', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
+    register('reset', async () => {
+        await request('reset')
+        vscode.window.showInformationMessage('Success to reset the current variances')
+    })
 
-            sendMatrixRawEchelonForm(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                    edit.insert(selection.end, ' \\to ' + data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.numerical', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            sendNumerical(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                  edit.replace(selection, data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.factor', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            sendFactor(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                  edit.replace(selection, data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.expand', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            sendExpand(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                  edit.replace(selection, data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.replace', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            sendLatex(text, (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                    edit.replace(selection, data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.define', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            sendLatex(text, () => {
-                vscode.window.showInformationMessage('Define: ' + text)
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.variances', function () {
-            get('/variances', (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                    const result = '\r\n' + Object.keys(data).map((key) => key + ' = ' + data[key]).join('\r\n')
-                    edit.insert(editor.selection.end, result)
-                })
-            })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.reset', function () {
-            get('/reset', () => { vscode.window.showInformationMessage('Success to reset the current variances') })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.toggle-complex-number', function () {
-            get('/complex', (data) => { vscode.window.showInformationMessage('Toggle Complex Number to ' + (data.value ? 'Off' : 'On')) })
-        })
-    )
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('latex-sympy-calculator.python', function () {
-            let editor = vscode.window.activeTextEditor
-            if (!editor) { return }
-            let doc = editor.document
-            let selection = editor.selection
-            let text = doc.getText(selection)
-
-            post(text, '/python', (data) => {
-                let editor = vscode.window.activeTextEditor
-                if (!editor) { return }
-                editor.edit((edit) => {
-                    edit.insert(selection.end, ' = ' + data)
-                })  
-            }, (err) => {
-                vscode.window.showErrorMessage(err)
-            })
-        })
-    )
+    register('toggle-complex-number', async () => {
+        const isReal = await request('complex')
+        vscode.window.showInformationMessage('Toggle Complex Number to ' + (isReal ? 'Off' : 'On'))
+    })
 }
 
-exports.activate = activate
-
-// this method is called when your extension is deactivated
 function deactivate() {
-  py.kill()
+    if (worker) worker.dispose()
+    worker = undefined
 }
 
-module.exports = {
-    activate,
-    deactivate
-}
+module.exports = { activate, deactivate }
