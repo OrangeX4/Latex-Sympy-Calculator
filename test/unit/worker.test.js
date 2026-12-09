@@ -13,6 +13,7 @@ test('first command, persistent state, reset and concurrent commands', async () 
         await worker.request('latex', 'x=2')
         assert.equal(await worker.request('latex', 'x+1'), '3')
         assert.equal((await worker.request('variances')).x, '2')
+        assert.equal(await worker.request('python', "var['x']"), '2')
         const results = await Promise.all([
             worker.request('latex', '2+3'),
             worker.request('latex', '4+5')
@@ -44,6 +45,21 @@ test('invalid interpreter fails immediately and cleanly', async () => {
     try {
         await assert.rejects(worker.request('latex', '1+2'), /Could not launch/)
         assert.equal(worker.session, undefined)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('existing mathematical commands produce compatible results', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        assert.equal(await worker.request('factor', 'x^2+2xy+y^2'), '(x + y)^{2}')
+        assert.equal(await worker.request('expand', '(x+y)^2'), 'x^{2} + 2 x y + y^{2}')
+        assert.match(await worker.request('numerical', '\\sqrt{2}'), /^1\.41421356/)
+        assert.equal(
+            await worker.request('matrix-raw-echelon-form', '\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}'),
+            '\\begin{bmatrix}1 & 0\\\\0 & 1\\end{bmatrix}'
+        )
     } finally {
         worker.dispose()
     }
