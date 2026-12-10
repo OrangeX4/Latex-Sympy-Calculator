@@ -38,3 +38,19 @@ test('Markdown percent prose does not hide math', () => {
     const result = expressionRange(source, offset, offset, true, 'markdown')
     assert.equal(source.slice(result.start, result.end), 'x+1')
 })
+
+test('mixed prose and multiple complete math blocks are not calculated as a single expression', () => {
+    const source = 'text $x$ and $y$'
+    assert.equal(expressionRange(source, 0, source.length), undefined)
+})
+
+test('Markdown cursor detection skips code examples and currency', () => {
+    const source = 'Costs $5 and $10\n`$code$`\n```latex\n$x$\n```\nMath $y+1$'
+    for (const literal of ['5 and', 'code', '$x$']) {
+        const offset = source.indexOf(literal) + 1
+        assert.equal(expressionRange(source, offset, offset, true, 'markdown'), undefined)
+    }
+    const offset = source.indexOf('y+1')
+    const result = expressionRange(source, offset, offset, true, 'markdown')
+    assert.equal(source.slice(result.start, result.end), 'y+1')
+})

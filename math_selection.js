@@ -11,11 +11,35 @@ function escaped(text, index) {
     return count % 2 !== 0
 }
 
-function spans(text, language = "latex") {
+function spans(text, language = "latex", autoScan = false) {
     const result = []
     let open
+    let fence
     for (let i = 0; i < text.length; i++) {
         const ch = text[i]
+        if (language === 'markdown' && autoScan && !open) {
+            if ((ch === '`' || ch === '~') &&
+                /^\s{0,3}$/.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i))) {
+                const marker = /^(`{3,}|~{3,})/.exec(text.slice(i))
+                if (marker) {
+                    if (!fence) fence = marker[0]
+                    else if (marker[0][0] === fence[0] && marker[0].length >= fence.length) fence = undefined
+                    const next = text.indexOf('\n', i)
+                    if (next === -1) break
+                    i = next
+                    continue
+                }
+            }
+            if (fence) continue
+            if (ch === '`' && !escaped(text, i)) {
+                const delimiter = /^`+/.exec(text.slice(i))[0]
+                const end = text.indexOf(delimiter, i + delimiter.length)
+                if (end !== -1 && !text.slice(i, end).includes('\n')) {
+                    i = end + delimiter.length - 1
+                    continue
+                }
+            }
+        }
         if (ch === '%' && !escaped(text, i) &&
             (language !== 'markdown' || /^\s*%\s*calc:/.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i + 10)))) {
             const next = text.indexOf('\n', i)
@@ -24,7 +48,9 @@ function spans(text, language = "latex") {
             continue
         }
         if (open) {
-            if (text.startsWith(open.close, i) && !escaped(text, i)) {
+            if (text.startsWith(open.close, i) && !escaped(text, i) &&
+                !(autoScan && language === 'markdown' && open.wrapper === '$' &&
+                    (/\s/.test(text[i - 1] || '') || /\d/.test(text[i + 1] || '')))) {
                 result.push({ start: open.start, end: i + open.close.length,
                     innerStart: open.innerStart, innerEnd: i, wrapper: open.wrapper })
                 i += open.close.length - 1
@@ -38,7 +64,7 @@ function spans(text, language = "latex") {
         if (escaped(text, i)) continue
         let opener, closer
         if (text.startsWith('$$', i)) opener = closer = '$$'
-        else if (ch === '$') opener = closer = '$'
+        else if (ch === '$' && !(autoScan && language === 'markdown' && /\s/.test(text[i + 1] || ''))) opener = closer = '$'
         else if (text.startsWith('\\(', i)) { opener = '\\('; closer = '\\)' }
         else if (text.startsWith('\\[', i)) { opener = '\\['; closer = '\\]' }
         else if (text.startsWith('\\begin{', i)) {
@@ -65,15 +91,16 @@ function trimRange(text, start, end) {
 function expressionRange(text, start, end, autoDetect = true, language = "latex") {
     if (start === end) {
         if (!autoDetect) return undefined
-        const span = spans(text, language).find(item => item.innerStart <= start && start <= item.innerEnd)
+        const span = spans(text, language, true).find(item => item.innerStart <= start && start <= item.innerEnd)
         if (!span) return undefined
         return { ...trimRange(text, span.innerStart, span.innerEnd), wrapper: span.wrapper }
     }
     const trimmed = trimRange(text, start, end)
     if (trimmed.start === trimmed.end) return undefined
-    const span = spans(text.slice(trimmed.start, trimmed.end), language).find(item =>
+    const selectedSpans = spans(text.slice(trimmed.start, trimmed.end), language)
+    const span = selectedSpans.find(item =>
         item.start === 0 && item.end === trimmed.end - trimmed.start)
-    if (!span) return trimmed
+    if (!span) return selectedSpans.length ? undefined : trimmed
     return { ...trimRange(text, trimmed.start + span.innerStart, trimmed.start + span.innerEnd),
         wrapper: span.wrapper }
 }
