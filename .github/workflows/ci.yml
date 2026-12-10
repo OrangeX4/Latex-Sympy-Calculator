@@ -35,7 +35,7 @@ jobs:
           python-version: ${{ matrix.python }}
       # Pin the exact instance-centered v2 core candidate until public release.
       - if: matrix.core == 'v2'
-        run: python -m pip install git+https://github.com/OrangeX4/latex2sympy2.git@2e54e943aa19b30523387a6bf88d5c5ee81a1dfc
+        run: python -m pip install git+https://github.com/OrangeX4/latex2sympy2.git@0ea407746c78bd94fb7b14360d2535aaa7c542c6
       - if: matrix.core == 'v1'
         run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.10.0"
       - if: matrix.core == 'legacy'
