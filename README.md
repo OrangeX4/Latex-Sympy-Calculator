@@ -4,8 +4,6 @@ Calculate symbolic and numerical mathematics directly in LaTeX and Markdown file
 
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=OrangeX4.latex-sympy-calculator) · [Python core](https://github.com/OrangeX4/latex2sympy2) · [Report an issue](https://github.com/OrangeX4/Latex-Sympy-Calculator/issues)
 
-> **Release status:** Marketplace 2.0.0 is the published stable extension. This branch prepares 2.1.0, which adopts the new instance-centered latex2sympy2 2.x API while preserving compatibility with the published 1.10.0 core. The candidate is not yet released.
-
 ![Calculating a LaTeX expression in VS Code](./latex2sympy.gif)
 
 ## Installation
@@ -40,8 +38,8 @@ The setting is the executable path, not a shell command. No Flask, fixed port, m
 
 | Core | Supported behavior |
 | --- | --- |
-| **2.x** | Preferred API for the 2.1.0 candidate, with independent calculator instances and explicit parse/execute/render operations |
-| **1.10.0** | All existing mathematical session features in the stable 2.0.0 extension and the 2.1.0 compatibility adapter |
+| **2.x** | Preferred API for extension 2.1.0, with independent calculator instances and explicit parse/execute/render operations |
+| **1.10.0** | Mathematical session features through the compatibility adapter |
 | **1.9.2** | Basic calculations and variable assignments; functions, explicit assumptions, and newer input forms require a newer core |
 
 To check a 1.10.0 installation:
@@ -123,7 +121,7 @@ Examples assume a clean context unless stated otherwise.
 
 Whitespace and rendering can differ from these mathematical examples. Higher partial derivatives need matching orders and an explicit operand. The numeric-only `\num` form does not interpret units, uncertainties, or package formatting options.
 
-### Additional core 2.x forms (candidate)
+### Additional core 2.x forms
 
 | Input | Mathematical result |
 | --- | --- |
@@ -211,7 +209,7 @@ latex(Matrix([[1, 2], [3, 4]]).det())  # -2
 var["x"] + 2  # 5 after defining x=3
 ```
 
-The legacy aliases `var`, `variances`, `latex2sympy`, `latex2latex`, and `latex` remain available. The 2.1 candidate additionally exposes the read-only mathematical snapshots `variables` and `bindings`.
+The legacy aliases `var`, `variances`, `latex2sympy`, `latex2latex`, and `latex` remain available. Extension 2.1 additionally exposes the read-only mathematical snapshots `variables` and `bindings`.
 
 With core 2.x, the new instance API distinguishes pure conversion from intentional mathematical execution:
 
