@@ -4,7 +4,7 @@
 
 `Latex Sympy Calculator` parses **LaTeX math expressions** and converts it into the equivalent **SymPy form**. Then, **calculate it** and convert to latex result. 
 
-It is designed for providing **people writing in latex or markdown** a ability to calculate something when writing math expression. It is based on `Python`, `Sympy` and [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy) module.
+It is designed for providing **people writing in latex or markdown** a ability to calculate something when writing math expression. It is based on `Python`, `Sympy` and [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) module.
 
 PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!**
 
@@ -22,10 +22,10 @@ PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!
 
 ## Install
 
-Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy) library in the same interpreter that VS Code uses. Python 3.12 is tested with latex2sympy2 1.9.1.
+Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Use latex2sympy2 1.9.2 or newer in the 1.x series; Python 3.12, 3.13 and 3.14 are tested with 1.9.2.
 
 ```sh
-python3 -m pip install latex2sympy2
+python3 -m pip install -U "latex2sympy2>=1.9.2,<2"
 python3 -c "import latex2sympy2; print(latex2sympy2.latex2latex('1+2'))"
 ```
 
@@ -33,7 +33,7 @@ On Windows, use `python` instead of `python3`. If your system Python does not pe
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install latex2sympy2
+.venv/bin/python -m pip install "latex2sympy2>=1.9.2,<2"
 ```
 
 On Windows, the virtual environment interpreter is `.venv\Scripts\python.exe`.

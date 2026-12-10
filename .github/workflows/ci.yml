@@ -9,6 +9,12 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: ubuntu-latest
+            python: "3.14"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -17,8 +23,9 @@ jobs:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: python -m pip install latex2sympy2==1.9.1
+          python-version: ${{ matrix.python }}
+      # Temporarily test the exact release candidate until 1.9.2 is live on PyPI.
+      - run: python -m pip install git+https://github.com/OrangeX4/latex2sympy2.git@6d45d27b25fe301b9fb33e69bdcade3096f322b5
       - run: npm ci
       - run: npm test
         env:
