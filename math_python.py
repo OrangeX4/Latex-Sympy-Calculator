@@ -30,8 +30,8 @@ _METHODS = {
 
 
 def _symbol(name, session):
-    if name in session.var:
-        return session.var[name]
+    # Bare names remain symbolic, as in the legacy SymPy namespace.
+    # Stored values are accessed explicitly through var['x'].
     assumptions = getattr(session, "assumptions", {}).get(name, {})
     return sympy.Symbol(name, **assumptions)
 

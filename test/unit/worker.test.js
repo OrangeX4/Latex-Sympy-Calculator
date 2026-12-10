@@ -94,6 +94,7 @@ test('solve treats equals as equations and supports multi-line aligned systems',
         assert.match(result, /x = 2/)
         assert.match(result, /y = 1/)
         assert.match(await worker.request('solve', 'x>1'), /1 < x/)
+        assert.equal(await worker.request('latex', '\\frac{\n1+2\n}{3}'), '1')
         assert.match(await worker.request('numerical', {expression: '\\sqrt{2}', digits: 25}), /1\.414213562373095048801689/)
     } finally {
         worker.dispose()
@@ -105,6 +106,7 @@ test('legacy Python command supports mathematical expressions and SymPy operatio
     try {
         await worker.request('define', 'a=3')
         assert.equal(await worker.request('python', "var['a']+2"), '5')
+        assert.equal(await worker.request('python', 'a+2'), 'a + 2')
         assert.equal(await worker.request('python', 'solve([2*x-y-3,3*x+y-7],[x,y])'), '{x: 2, y: 1}')
         assert.equal(await worker.request('python', 'latex(Matrix([[1,2],[3,4]]).det())'), '-2')
         await assert.rejects(worker.request('python', 'x = 2'), /syntax/i)

@@ -76,7 +76,8 @@ async function main() {
             extensionTestsPath: path.resolve(__dirname, './suite/index'),
             extensionTestsEnv: {
                 UPGRADE_TEST_EXPECTED_VERSION: expectedVersion,
-                PYTHON_FOR_TESTS: python
+                PYTHON_FOR_TESTS: python,
+                REQUIRE_CALCULATOR_SESSION: process.env.REQUIRE_CALCULATOR_SESSION
             },
             launchArgs: ['--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
                 ...profileArgs]

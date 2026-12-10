@@ -55,6 +55,15 @@ async function run() {
     document = await open('x+1')
     await vscode.commands.executeCommand('latex-sympy-calculator.replace')
     assert.equal(document.getText(), 'x + 1')
+
+    if (process.env.REQUIRE_CALCULATOR_SESSION === '1') {
+        await configuration.update('sessionScope', 'window', true)
+        await open('f(t):=t^2+1')
+        await vscode.commands.executeCommand('latex-sympy-calculator.define')
+        document = await open('f(2)')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '5')
+    }
 }
 
 module.exports = { run }

@@ -194,7 +194,8 @@ class Calculator:
 
     def calculate(self, command, data=None):
         if command == "variances":
-            return {key: str(value) for key, value in self.session.var.items()}
+            return {key: str(value) for key, value in self.session.var.items()
+                    if key not in self.initial_variables or value != self.initial_variables[key]}
         if command == "context":
             return self.context()
         if command == "reset":
