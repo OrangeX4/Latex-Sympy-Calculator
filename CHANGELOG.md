@@ -23,3 +23,8 @@ All notable changes to the "latex-sympy-calculator" extension will be documented
 - Adopt latex2sympy2 1.10.0 and the core calculator-session API, while retaining the existing basic 1.9.2 calculations. Add reported shorthand fractions, numeric macros, and explicit higher/mixed partial derivative support.
 - Keep all existing command IDs, interpreter settings and selected-expression shortcuts, avoiding Typst file shortcut conflicts.
 - Restrict the legacy Python expression command to mathematical expressions rather than arbitrary code. General Python programming belongs in a Python file or notebook.
+
+## 2.1.0 (release candidate)
+
+- Prefer the instance-centered latex2sympy2 2.x LatexCalculator API and explicitly separate pure parsing, mathematical execution, resolution, and rendering.
+- Keep existing user commands, shortcuts, settings, and mathematical expression aliases, with compatibility for the released 1.10.0 session API and basic 1.9.2 calculations.

@@ -1,6 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const { CalculatorWorker } = require('../../worker')
 
 const executable = process.env.PYTHON_FOR_TESTS || 'python3'
@@ -199,4 +200,69 @@ test('new core preserves symbolic solve results and matrix reassignment', async 
     } finally {
         worker.dispose()
     }
+})
+
+
+test('preferred core adapter keeps pure parse, explicit execute and symbolic Solve distinct', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        let context = await worker.request('context')
+        if (context.capabilities.core_api !== 2) {
+            assert.notEqual(process.env.REQUIRE_CORE_V2, '1', 'Expected the v2 instance backend')
+            return
+        }
+        assert.match(await worker.request('python', "render(parse('x=2'))"), /x = 2/)
+        assert.equal((await worker.request('context')).variables.x, undefined)
+        await worker.request('define', 'a=2')
+        assert.match(await worker.request('solve', 'x+a=4'), /x = 2/)
+        context = await worker.request('context')
+        assert.equal(context.variables.a, '2')
+        assert.equal(context.variables.x, undefined)
+        assert.equal(await worker.request('python', "calculate('y=3')"), '3')
+        assert.equal(await worker.request('python', "variables['y']"), '3')
+        assert.equal(await worker.request('python', "var['y']"), '3')
+        assert.equal(await worker.request('python', "bindings[y]"), '3')
+        assert.equal(await worker.request('python', "variances[y]"), '3')
+        assert.equal(await worker.request('latex', 'y+1'), '4')
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('v2 adapter uses independent calculator instances without module-global calls', () => {
+    const result = spawnSync(executable, ['-c', `
+from server import Calculator
+from concurrent.futures import ThreadPoolExecutor
+import latex2sympy2 as core
+
+left, right = Calculator(), Calculator()
+if left.session.api != 2:
+    import os
+    assert os.environ.get("REQUIRE_CORE_V2") != "1"
+else:
+    # The deprecated facade must not be called by the extension's v2 backend.
+    def obsolete(*args, **kwargs):
+        raise AssertionError("Unexpected call to a module-global compatibility API")
+    core.latex2sympy = obsolete
+    core.latex2latex = obsolete
+    core.set_variances = obsolete
+    core.set_real = obsolete
+    left.calculate("define", "x=2")
+    right.calculate("define", "x=8")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda c: c.calculate("latex", "x+1"), (left, right)))
+    assert results == ["3", "9"], results
+    try:
+        left.calculate("import", [{"line": 1, "definition": "x=3"}, {"line": 2, "definition": "invalid"}])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected a failed import")
+    assert left.calculate("latex", "x+1") == "3"
+    assert right.calculate("latex", "x+1") == "9"
+    left.calculate("reset")
+    assert left.calculate("latex", "x+1") == "x + 1"
+    assert right.calculate("latex", "x+1") == "9"
+`], { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr || result.error?.message)
 })

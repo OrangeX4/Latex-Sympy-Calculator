@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } = require('@vscode/test-electron')
 
 const identifier = 'OrangeX4.latex-sympy-calculator'
-const previousVersion = '1.7.0'
+const previousVersion = '2.0.0'
 const expectedVersion = require('../package.json').version
 
 async function main() {
@@ -77,7 +77,8 @@ async function main() {
             extensionTestsEnv: {
                 UPGRADE_TEST_EXPECTED_VERSION: expectedVersion,
                 PYTHON_FOR_TESTS: python,
-                REQUIRE_CALCULATOR_SESSION: process.env.REQUIRE_CALCULATOR_SESSION
+                REQUIRE_CALCULATOR_SESSION: process.env.REQUIRE_CALCULATOR_SESSION,
+                REQUIRE_CORE_V2: process.env.REQUIRE_CORE_V2
             },
             launchArgs: ['--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
                 ...profileArgs]

@@ -45,7 +45,7 @@ jobs:
         env:
           PYTHON_FOR_TESTS: python
           REQUIRE_CALCULATOR_SESSION: ${{ matrix.core == 'current' && '1' || '0' }}
-      - name: Upgrade smoke test from Marketplace 1.7.0
+      - name: Upgrade smoke test from Marketplace 2.0.0
         if: runner.os == 'Linux' && matrix.python == '3.12' && matrix.core == 'current'
         run: xvfb-run -a npm run test:upgrade
         env:

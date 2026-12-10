@@ -37,7 +37,7 @@ _METHODS = {
 def _symbol(name, session):
     # Bare names remain symbolic, as in the legacy SymPy namespace.
     # Stored values are accessed explicitly through var['x'].
-    assumptions = getattr(session, "assumptions", {}).get(name, {})
+    assumptions = session.assumptions.get(name, {})
     return sympy.Symbol(name, **assumptions)
 
 
@@ -45,12 +45,15 @@ def math_expression(source, session):
     """Evaluate an explicitly allowlisted mathematical expression tree."""
     tree = ast.parse(source.strip(), mode="eval")
     functions = {
-        **_FUNCTIONS, "latex": session.latex, "latex2sympy": session.latex2sympy,
-        "latex2latex": session.latex2latex,
+        **_FUNCTIONS, "latex": session.render, "latex2sympy": session.legacy_parse,
+        "latex2latex": session.calculate, "render": session.render,
+        "execute": session.execute, "calculate": session.calculate,
     }
+    if session.api == 2:
+        functions.update({"parse": session.parse, "resolve": session.resolve})
     # User functions are mathematical Lambdas created by the core, never
     # arbitrary Python callables. Keep built-in mathematical names reserved.
-    for name, function in getattr(session, "functions", {}).items():
+    for name, function in session.functions.items():
         if isinstance(function, sympy.Lambda):
             functions.setdefault(name, function)
     constants = {"pi": sympy.pi, "E": sympy.E, "I": sympy.I, "oo": sympy.oo}
@@ -68,10 +71,10 @@ def math_expression(source, session):
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, str, bool, type(None))):
             return node.value
         if isinstance(node, ast.Name):
-            if node.id == "var":
-                return dict(session.var)
-            if node.id == "variances":
-                return dict(session.variances)
+            if node.id in ("variables", "var"):
+                return dict(session.variables)
+            if node.id in ("bindings", "variances"):
+                return dict(session.bindings)
             if node.id in constants:
                 return constants[node.id]
             if node.id in _GREEK or (node.id.isascii() and len(node.id) == 1 and node.id.isalpha()):
@@ -96,7 +99,7 @@ def math_expression(source, session):
                 # Never pass text into generic SymPy functions that may interpret
                 # strings as Python. Only the explicit LaTeX parser or symbol
                 # constructor accepts text, with the latter restricted to a name.
-                if node.func.id in ("latex2sympy", "latex2latex"):
+                if node.func.id in ("latex2sympy", "latex2latex", "parse", "execute", "calculate"):
                     if len(args) != 1 or not isinstance(args[0], str) or keywords:
                         raise ValueError("Pass one LaTeX string to the parser.")
                 elif node.func.id == "Symbol":

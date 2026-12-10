@@ -22,10 +22,10 @@ PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!
 
 ## Install
 
-Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Python 3.12, 3.13 and 3.14 are supported. Install latex2sympy2 1.10.0 or newer in the 1.x series for all 2.0 calculator-session features. Basic calculations remain compatible with latex2sympy2 1.9.2.
+Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Python 3.12, 3.13 and 3.14 are supported. Version 2.1 uses the new instance-centered LatexCalculator API when latex2sympy2 2.x is installed. The released 1.10.0 session API remains supported for all existing calculator features, and basic calculations remain compatible with 1.9.2.
 
 ```sh
-python3 -m pip install -U "latex2sympy2>=1.10.0,<2"
+python3 -m pip install -U "latex2sympy2>=1.10.0,<3"
 python3 -c "import latex2sympy2; print(latex2sympy2.latex2latex('1+2'))"
 ```
 
@@ -33,7 +33,7 @@ On Windows, use `python` instead of `python3`. If your system Python does not pe
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install "latex2sympy2>=1.10.0,<2"
+.venv/bin/python -m pip install "latex2sympy2>=1.10.0,<3"
 ```
 
 On Windows, the virtual environment interpreter is `.venv\Scripts\python.exe`.
@@ -181,7 +181,7 @@ Existing variable commands and the window-wide session are preserved. Set `latex
 
 The **Define** command accepts `x = 2`, `x := 2` and, with latex2sympy2 1.10.0, mathematical functions such as `f(t) := t^2+1`. **Set symbol assumptions** allows you to choose properties such as positive, nonzero, integer, real, or finite. The assumptions affect normal LaTeX calculations as well as the mathematical Python command.
 
-Use **Inspect calculator context** to view variables, functions, and assumptions in the calculator Output channel, or **Remove stored mathematical definition** to remove an individual entry. The original Show/Reset Current Variances and complex-number commands continue to work.
+Use **Inspect calculator context** to view variables, functions, and assumptions in the calculator Output channel, or **Remove stored mathematical definition** to remove an individual entry. The original Show/Reset Current Variances and complex-number commands continue to work; with core 2.x the worker uses instance-owned variables and bindings, not module-global state.
 
 For reproducible mathematics, put definitions in explicit LaTeX comment directives:
 
@@ -252,7 +252,9 @@ I
 
 You can calculate a python expression by `Shift + Ctrl + Alt + P`.
 
-This existing command ID and shortcut now accept a restricted mathematical subset of Python/SymPy expressions, not a Python interpreter. Arithmetic, mathematical function calls, lists, dictionaries, stored variables, user-defined mathematical functions, and common symbolic matrix methods are supported. Statements, imports, arbitrary Python functions, and unrestricted attribute access are not supported. Use a normal Python file or notebook for general Python programming. A trusted workspace and explicit confirmation are still required.
+This existing command ID and shortcut accept a restricted mathematical subset of Python/SymPy expressions, not a Python interpreter. Arithmetic, mathematical function calls, lists, dictionaries, stored variables, user-defined mathematical functions, and common symbolic matrix methods are supported. Statements, imports, arbitrary Python functions, and unrestricted attribute access are not supported. Use a normal Python file or notebook for general Python programming. A trusted workspace and explicit confirmation are still required.
+
+For core 2.x, `parse("x=2")` converts an equality without defining a variable, whereas `execute("x=2")` performs an explicit mathematical assignment; `render(...)` prints a symbolic result and `calculate("1+2")` executes and renders it. The legacy math aliases `latex2sympy`, `latex2latex`, and `latex` remain available. Read-only snapshots of stored values are accessible as `variables` and `bindings`, with the original `var` and `variances` aliases preserved.
 
 For example, you can get variances you assigned by:
 
