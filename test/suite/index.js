@@ -95,6 +95,13 @@ async function run() {
         document = await open('u+1')
         await vscode.commands.executeCommand('latex-sympy-calculator.replace')
         assert.equal(document.getText(), 'u + 1')
+
+        document = await open('\\operatorname{conj}(3+4I)')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '3 - 4 i')
+        document = await open('\\int x_1 dx_1')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '\\frac{x_{1}^{2}}{2}')
     }
 }
 

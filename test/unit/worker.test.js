@@ -235,18 +235,21 @@ from server import Calculator
 from concurrent.futures import ThreadPoolExecutor
 import latex2sympy2 as core
 
-left, right = Calculator(), Calculator()
-if left.session.api != 2:
+if not hasattr(core, "LatexCalculator"):
     import os
     assert os.environ.get("REQUIRE_CORE_V2") != "1"
 else:
-    # The deprecated facade must not be called by the extension's v2 backend.
+    # The deprecated facade must not be called even while constructing or
+    # replacing the extension's v2 backend.
+    legacy_variables = dict(getattr(core, "var", {}))
     def obsolete(*args, **kwargs):
         raise AssertionError("Unexpected call to a module-global compatibility API")
     core.latex2sympy = obsolete
     core.latex2latex = obsolete
     core.set_variances = obsolete
     core.set_real = obsolete
+    left, right = Calculator(), Calculator()
+    assert left.session.api == right.session.api == 2
     left.calculate("define", "x=2")
     right.calculate("define", "x=8")
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -263,6 +266,53 @@ else:
     left.calculate("reset")
     assert left.calculate("latex", "x+1") == "x + 1"
     assert right.calculate("latex", "x+1") == "9"
+    assert dict(getattr(core, "var", {})) == legacy_variables
 `], { cwd: path.resolve(__dirname, '../..'), encoding: 'utf8' })
     assert.equal(result.status, 0, result.stderr || result.error?.message)
+})
+
+
+test('README examples are executable with the advertised core mode', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        assert.equal(await worker.request('latex', '\\frac{d}{dx}(x^3+x^2+1)'), 'x (3 x + 2)')
+        await worker.request('define', 'X \\in \\mathbb{R}^{2\\times3}')
+        assert.equal((await worker.request('context')).variables.X, 'X')
+        assert.equal(await worker.request('python', "calculate('1+2')"), '3')
+        if (state.capabilities.assumptions) {
+            await worker.request('import', [
+                {line: 1, definition: 'x=3'},
+                {line: 2, definition: 'y:=x+1'},
+                {line: 3, definition: 'f(t):=t^2+1'},
+                {line: 4, definition: 'assume n positive, nonzero'}
+            ])
+            assert.equal(await worker.request('latex', 'y'), '4')
+            assert.equal(await worker.request('latex', 'f(2)'), '5')
+            assert.equal(await worker.request('latex', '\\sqrt{n^2}'), 'n')
+            assert.equal(await worker.request('python', 'var["x"] + 2'), '5')
+        }
+        if (state.capabilities.core_api === 2) {
+            await worker.request('reset')
+            const examples = [
+                ['\\operatorname{conj}(3+4I)', '3 - 4 i'],
+                ['\\operatorname{arg}(1+I)', '\\frac{\\pi}{4}'],
+                ['\\operatorname{re}(50\\angle60\\degree)', '25'],
+                ['\\operatorname{im}(50\\angle60\\degree)', '25 \\sqrt{3}'],
+                ['\\int x \\differentialD x', '\\frac{x^{2}}{2}'],
+                ['\\int x_1 dx_1', '\\frac{x_{1}^{2}}{2}'],
+                ['1E3', '1000']
+            ]
+            for (const [input, output] of examples) assert.equal(await worker.request('latex', input), output)
+            assert.match(await worker.request('latex', 'x_22'), /2 x_\{2\}/)
+            assert.equal(await worker.request('latex', 'x_{22}'), 'x_{22}')
+            await assert.rejects(worker.request('latex', 'x)'))
+            assert.match(await worker.request('python', 'render(parse("z=2"))'), /z = 2/)
+            assert.equal((await worker.request('context')).variables.z, undefined)
+            assert.equal(await worker.request('python', 'calculate("z=2")'), '2')
+            assert.equal(await worker.request('python', 'variables["z"]'), '2')
+        }
+    } finally {
+        worker.dispose()
+    }
 })
