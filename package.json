@@ -170,6 +170,7 @@
         "pretest": "npm run lint",
         "test": "node --test test/unit/extension.test.js test/unit/worker.test.js",
         "test:vscode": "node ./test/runTest.js",
+        "test:upgrade": "node ./test/runUpgradeTest.js",
         "package": "vsce package --no-dependencies"
     },
     "devDependencies": {

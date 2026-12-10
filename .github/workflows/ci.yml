@@ -24,14 +24,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      # Temporarily test the exact release candidate until 1.9.2 is live on PyPI.
-      - run: python -m pip install git+https://github.com/OrangeX4/latex2sympy2.git@6d45d27b25fe301b9fb33e69bdcade3096f322b5
+      - run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.9.2"
       - run: npm ci
       - run: npm test
         env:
           PYTHON_FOR_TESTS: python
-      - run: npm run package
+      - run: npm run package -- --out extension.vsix
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:vscode
         env:
           PYTHON_FOR_TESTS: python
+      - name: Upgrade smoke test from Marketplace 1.6.0
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: xvfb-run -a npm run test:upgrade
+        env:
+          PYTHON_FOR_TESTS: python
+          VSIX_FOR_TESTS: extension.vsix

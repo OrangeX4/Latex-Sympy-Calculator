@@ -57,6 +57,12 @@ jobs:
         env:
           PYTHON_FOR_TESTS: python
       - run: npm run package -- --out extension.vsix
+      - name: Upgrade smoke test from Marketplace 1.6.0
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: xvfb-run -a npm run test:upgrade
+        env:
+          PYTHON_FOR_TESTS: python
+          VSIX_FOR_TESTS: extension.vsix
       - name: Upload tested VSIX
         if: runner.os == 'Linux' && matrix.python == '3.14'
         uses: actions/upload-artifact@v4
