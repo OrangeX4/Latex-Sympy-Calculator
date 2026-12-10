@@ -63,6 +63,27 @@ async function run() {
         document = await open('f(2)')
         await vscode.commands.executeCommand('latex-sympy-calculator.replace')
         assert.equal(document.getText(), '5')
+
+        // Real host regression for reported LaTeX syntax, not just the parser.
+        document = await open('$\\frac12$')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '$\\frac{1}{2}$')
+
+        document = await open('\\[\\frac{a+b}2\\]')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '\\[\\frac{a}{2} + \\frac{b}{2}\\]')
+
+        document = await open('\\sfrac{1}{2}')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '\\frac{1}{2}')
+
+        document = await open('\\num{1.2e3}')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '1200')
+
+        document = await open('\\frac{\\partial^2}{\\partial x^2}x^3')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '6 x')
     }
 }
 

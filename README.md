@@ -58,6 +58,12 @@ The calculator recognizes `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, and common e
 
 The original shortcuts are preserved for selected expressions (excluding Typst files, which have their own calculator extension). Disable cursor detection with `latex-sympy-calculator.autoDetectMath` if you prefer explicit selections.
 
+### More LaTeX input forms
+
+With the new calculator-session core, unbraced fraction arguments such as `\frac12` and `\frac{a+b}2`, the xfrac macro `\sfrac{1}{2}`, and numeric-only siunitx input such as `\num{1.2e3}` are supported. The latter does not interpret unit or uncertainty syntax.
+
+Higher and mixed partial derivatives use matched orders and an explicit mathematical operand, for example `\frac{\partial^2}{\partial x^2}x^3` or `\frac{\partial^2}{\partial x\partial y}x^2y^3`.
+
 ### Latex to Latex
 
 You can **SELECT** some text, and press `Shift + Ctrl + Alt + E` (equal) to get the result of the selected Latex text. It will be like:

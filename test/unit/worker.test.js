@@ -149,3 +149,54 @@ test('new core sessions support assumptions, function definitions and nested var
         worker.dispose()
     }
 })
+
+test('new core handles reported shorthand fractions, numeric macros and explicit higher partial derivatives', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        if (!state.capabilities.assumptions) {
+            assert.notEqual(process.env.REQUIRE_CALCULATOR_SESSION, '1', 'Candidate core must support reporter forms')
+            return
+        }
+        // Issue #26: exactly the two valid shorthand forms reported.
+        assert.equal(await worker.request('latex', '\\frac12'), '\\frac{1}{2}')
+        assert.equal(await worker.request('latex', '\\frac{a+b}2'),
+            await worker.request('latex', '\\frac{a+b}{2}'))
+        // Issue #28: numeric-only siunitx and xfrac macros.
+        assert.equal(await worker.request('latex', '\\sfrac{1}{2}'), '\\frac{1}{2}')
+        assert.equal(await worker.request('latex', '\\num{1.2e3}'), '1200')
+        await assert.rejects(worker.request('latex', '\\num{1.23(4)}'))
+        // Issue #27: valid derivative operators need a mathematical operand.
+        // The original reported expression is not balanced and lacks one.
+        assert.equal(await worker.request('latex', '\\frac{\\partial^2}{\\partial x^2}x^3'), '6 x')
+        assert.equal(await worker.request('latex', '\\frac{\\partial^2}{\\partial x\\partial y}x^2y^3'), '6 x y^{2}')
+        const corrected = await worker.request('latex',
+            '\\frac{-h^2}{(8*\\pi^2*m_e )}*\\frac{\\partial^2}{(\\partial x^2 )}\\psi(x)' +
+            '-\\frac{(C*q^2)}{(4*\\pi*\\epsilon_0*x)}\\psi(x)')
+        assert.match(corrected, /m_\{e\}/)
+        assert.match(corrected, /d\^\{2\}/)
+        assert.match(corrected, /\\psi/)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('new core preserves symbolic solve results and matrix reassignment', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        if (!state.capabilities.assumptions) {
+            assert.notEqual(process.env.REQUIRE_CALCULATOR_SESSION, '1')
+            return
+        }
+        await worker.request('define', 'x=2')
+        const result = await worker.request('latex', 'x^2=4')
+        assert.match(result, /x = -2/)
+        assert.match(result, /x = 2/)
+        await worker.request('define', 'X \\in \\mathbb{R}^{2 \\times 3}')
+        await worker.request('define', 'X=3')
+        assert.equal(await worker.request('latex', 'X+1'), '4')
+    } finally {
+        worker.dispose()
+    }
+})
