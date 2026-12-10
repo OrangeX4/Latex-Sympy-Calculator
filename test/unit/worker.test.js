@@ -64,3 +64,139 @@ test('existing mathematical commands produce compatible results', async () => {
         worker.dispose()
     }
 })
+
+test('define, inspect, remove and reimport mathematical context transactionally', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        await worker.request('define', 'x=3')
+        assert.equal((await worker.request('context')).variables.x, '3')
+        await assert.rejects(worker.request('define', 'not a definition'), /definition/)
+        assert.equal(await worker.request('latex', 'x+1'), '4')
+        await worker.request('undefine', 'x')
+        assert.equal(await worker.request('latex', 'x+1'), 'x + 1')
+        await worker.request('define', 'X \\in \\mathbb{R}^{2 \\times 3}')
+        assert.equal((await worker.request('context')).variables.X, 'X')
+        await worker.request('import', [{line: 1, definition: 'a=5'}, {line: 2, definition: 'b=7'}])
+        assert.equal(await worker.request('latex', 'a+b'), '12')
+        await assert.rejects(worker.request('import', [{line: 4, definition: 'a=9'}, {line: 5, definition: 'not a definition'}]), /line 5/)
+        assert.equal(await worker.request('latex', 'a+b'), '12')
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('solve treats equals as equations and supports multi-line aligned systems', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        assert.match(await worker.request('solve', 'x=2'), /x = 2/)
+        assert.equal(await worker.request('latex', 'x+1'), 'x + 1')
+        const result = await worker.request('solve', '\\begin{aligned}x+y&=3\\\\\n x-y&=1\\end{aligned}')
+        assert.match(result, /x = 2/)
+        assert.match(result, /y = 1/)
+        assert.match(await worker.request('solve', 'x>1'), /1 < x/)
+        assert.equal(await worker.request('latex', '\\frac{\n1+2\n}{3}'), '1')
+        assert.match(await worker.request('numerical', {expression: '\\sqrt{2}', digits: 25}), /1\.414213562373095048801689/)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('legacy Python command supports mathematical expressions and SymPy operations', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        await worker.request('define', 'a=3')
+        assert.equal(await worker.request('python', "var['a']+2"), '5')
+        assert.equal(await worker.request('python', 'a+2'), 'a + 2')
+        assert.equal(await worker.request('python', 'solve([2*x-y-3,3*x+y-7],[x,y])'), '{x: 2, y: 1}')
+        assert.equal(await worker.request('python', 'latex(Matrix([[1,2],[3,4]]).det())'), '-2')
+        await assert.rejects(worker.request('python', 'x = 2'), /syntax/i)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('new core sessions support assumptions, function definitions and nested variables', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        if (!state.capabilities.assumptions || !state.capabilities.functions) {
+            assert.notEqual(process.env.REQUIRE_CALCULATOR_SESSION, '1', 'Candidate core must support CalculatorSession')
+            return
+        }
+        await worker.request('import', [
+            {line: 1, definition: 'x=3'},
+            {line: 2, definition: 'y=x+1'},
+            {line: 3, definition: 'f(t):=t^2+1'},
+            {line: 4, definition: 'assume n positive, integer'}
+        ])
+        assert.equal(await worker.request('latex', 'y'), '4')
+        assert.equal(await worker.request('latex', 'f(2)'), '5')
+        assert.equal(await worker.request('python', 'f(2)'), '5')
+        assert.equal((await worker.request('context')).assumptions.n.positive, true)
+        const integral = await worker.request('latex', '\\int_0^\\pi \\frac{\\cos{(n x)}}{n} dx')
+        assert.ok(!integral.includes('cases'))
+        // Exact reported #24 assumptions and LaTeX/Python comparison.
+        await worker.request('assume', { name: 'n', assumptions: { positive: true, nonzero: true } })
+        const latexIntegral = await worker.request('latex', '\\int_{0}^{\\pi}\\frac{\\cos{(n x)}}{n} dx')
+        const pythonIntegral = await worker.request('python', 'latex(integrate(cos(n*x)/n,(x,0,pi)))')
+        assert.equal(latexIntegral, '\\frac{\\sin{(\\pi n)}}{n^{2}}')
+        assert.equal(pythonIntegral, latexIntegral)
+        await worker.request('assume', { name: '\\alpha', assumptions: { positive: true } })
+        assert.equal(await worker.request('python', 'latex(sqrt(alpha**2))'), '\\alpha')
+        await worker.request('undefine', 'f')
+        assert.equal((await worker.request('context')).functions.f, undefined)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('new core handles reported shorthand fractions, numeric macros and explicit higher partial derivatives', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        if (!state.capabilities.assumptions) {
+            assert.notEqual(process.env.REQUIRE_CALCULATOR_SESSION, '1', 'Candidate core must support reporter forms')
+            return
+        }
+        // Issue #26: exactly the two valid shorthand forms reported.
+        assert.equal(await worker.request('latex', '\\frac12'), '\\frac{1}{2}')
+        assert.equal(await worker.request('latex', '\\frac{a+b}2'),
+            await worker.request('latex', '\\frac{a+b}{2}'))
+        // Issue #28: numeric-only siunitx and xfrac macros.
+        assert.equal(await worker.request('latex', '\\sfrac{1}{2}'), '\\frac{1}{2}')
+        assert.equal(await worker.request('latex', '\\num{1.2e3}'), '1200')
+        await assert.rejects(worker.request('latex', '\\num{1.23(4)}'))
+        // Issue #27: valid derivative operators need a mathematical operand.
+        // The original reported expression is not balanced and lacks one.
+        assert.equal(await worker.request('latex', '\\frac{\\partial^2}{\\partial x^2}x^3'), '6 x')
+        assert.equal(await worker.request('latex', '\\frac{\\partial^2}{\\partial x\\partial y}x^2y^3'), '6 x y^{2}')
+        const corrected = await worker.request('latex',
+            '\\frac{-h^2}{(8*\\pi^2*m_e )}*\\frac{\\partial^2}{(\\partial x^2 )}\\psi(x)' +
+            '-\\frac{(C*q^2)}{(4*\\pi*\\epsilon_0*x)}\\psi(x)')
+        assert.match(corrected, /m_\{e\}/)
+        assert.match(corrected, /d\^\{2\}/)
+        assert.match(corrected, /\\psi/)
+    } finally {
+        worker.dispose()
+    }
+})
+
+test('new core preserves symbolic solve results and matrix reassignment', async () => {
+    const worker = new CalculatorWorker(executable, script)
+    try {
+        const state = await worker.request('context')
+        if (!state.capabilities.assumptions) {
+            assert.notEqual(process.env.REQUIRE_CALCULATOR_SESSION, '1')
+            return
+        }
+        await worker.request('define', 'x=2')
+        const result = await worker.request('latex', 'x^2=4')
+        assert.match(result, /x = -2/)
+        assert.match(result, /x = 2/)
+        await worker.request('define', 'X \\in \\mathbb{R}^{2 \\times 3}')
+        await worker.request('define', 'X=3')
+        assert.equal(await worker.request('latex', 'X+1'), '4')
+    } finally {
+        worker.dispose()
+    }
+})

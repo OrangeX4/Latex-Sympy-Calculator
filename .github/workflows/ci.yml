@@ -10,11 +10,17 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.12"]
+        core: [current]
         include:
           - os: ubuntu-latest
             python: "3.13"
+            core: current
           - os: ubuntu-latest
             python: "3.14"
+            core: current
+          - os: ubuntu-latest
+            python: "3.12"
+            core: legacy
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,19 +30,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.9.2"
+      - if: matrix.core == 'current'
+        run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.10.0"
+      - if: matrix.core == 'legacy'
+        run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.9.2"
       - run: npm ci
       - run: npm test
         env:
           PYTHON_FOR_TESTS: python
+          REQUIRE_CALCULATOR_SESSION: ${{ matrix.core == 'current' && '1' || '0' }}
       - run: npm run package -- --out extension.vsix
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:vscode
         env:
           PYTHON_FOR_TESTS: python
-      - name: Upgrade smoke test from Marketplace 1.6.0
-        if: runner.os == 'Linux' && matrix.python == '3.12'
+          REQUIRE_CALCULATOR_SESSION: ${{ matrix.core == 'current' && '1' || '0' }}
+      - name: Upgrade smoke test from Marketplace 1.7.0
+        if: runner.os == 'Linux' && matrix.python == '3.12' && matrix.core == 'current'
         run: xvfb-run -a npm run test:upgrade
         env:
           PYTHON_FOR_TESTS: python
+          REQUIRE_CALCULATOR_SESSION: ${{ matrix.core == 'current' && '1' || '0' }}
           VSIX_FOR_TESTS: extension.vsix
