@@ -22,10 +22,10 @@ PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!
 
 ## Install
 
-Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Python 3.12, 3.13 and 3.14 are supported. Basic calculations remain compatible with latex2sympy2 1.9.2. The new calculator-session API is required for function definitions and per-symbol assumptions.
+Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Python 3.12, 3.13 and 3.14 are supported. Install latex2sympy2 1.10.0 or newer in the 1.x series for all 2.0 calculator-session features. Basic calculations remain compatible with latex2sympy2 1.9.2.
 
 ```sh
-python3 -m pip install -U "latex2sympy2>=1.9.2,<2"
+python3 -m pip install -U "latex2sympy2>=1.10.0,<2"
 python3 -c "import latex2sympy2; print(latex2sympy2.latex2latex('1+2'))"
 ```
 
@@ -33,7 +33,7 @@ On Windows, use `python` instead of `python3`. If your system Python does not pe
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install "latex2sympy2>=1.9.2,<2"
+.venv/bin/python -m pip install "latex2sympy2>=1.10.0,<2"
 ```
 
 On Windows, the virtual environment interpreter is `.venv\Scripts\python.exe`.
@@ -60,7 +60,7 @@ The original shortcuts are preserved for selected expressions (excluding Typst f
 
 ### More LaTeX input forms
 
-With the new calculator-session core, unbraced fraction arguments such as `\frac12` and `\frac{a+b}2`, the xfrac macro `\sfrac{1}{2}`, and numeric-only siunitx input such as `\num{1.2e3}` are supported. The latter does not interpret unit or uncertainty syntax.
+With latex2sympy2 1.10.0, unbraced fraction arguments such as `\frac12` and `\frac{a+b}2`, the xfrac macro `\sfrac{1}{2}`, and numeric-only siunitx input such as `\num{1.2e3}` are supported. The latter does not interpret unit or uncertainty syntax.
 
 Higher and mixed partial derivatives use matched orders and an explicit mathematical operand, for example `\frac{\partial^2}{\partial x^2}x^3` or `\frac{\partial^2}{\partial x\partial y}x^2y^3`.
 
@@ -179,7 +179,7 @@ You can **SELECT** matrix, then press `Shift + Ctrl + Alt + T` to transform it t
 
 Existing variable commands and the window-wide session are preserved. Set `latex-sympy-calculator.sessionScope` to `document` to keep separate sessions for open documents (closed documents lose their in-memory state).
 
-The **Define** command accepts `x = 2`, `x := 2` and, with the new calculator-session core, mathematical functions such as `f(t) := t^2+1`. **Set symbol assumptions** allows you to choose properties such as positive, nonzero, integer, real, or finite. The assumptions affect normal LaTeX calculations as well as the mathematical Python command.
+The **Define** command accepts `x = 2`, `x := 2` and, with latex2sympy2 1.10.0, mathematical functions such as `f(t) := t^2+1`. **Set symbol assumptions** allows you to choose properties such as positive, nonzero, integer, real, or finite. The assumptions affect normal LaTeX calculations as well as the mathematical Python command.
 
 Use **Inspect calculator context** to view variables, functions, and assumptions in the calculator Output channel, or **Remove stored mathematical definition** to remove an individual entry. The original Show/Reset Current Variances and complex-number commands continue to work.
 
