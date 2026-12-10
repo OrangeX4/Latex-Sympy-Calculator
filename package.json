@@ -233,49 +233,49 @@
                 "command": "latex-sympy-calculator.equal",
                 "key": "Shift+Ctrl+Alt+E",
                 "mac": "Shift+Cmd+Alt+E",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.matrix-raw-echelon-form",
                 "key": "Shift+Ctrl+Alt+T",
                 "mac": "Shift+Cmd+Alt+T",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.replace",
                 "key": "Shift+Ctrl+Alt+R",
                 "mac": "Shift+Cmd+Alt+R",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.factor",
                 "key": "Shift+Ctrl+Alt+F",
                 "mac": "Shift+Cmd+Alt+F",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.expand",
                 "key": "Shift+Ctrl+Alt+X",
                 "mac": "Shift+Cmd+Alt+X",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.define",
                 "key": "Shift+Ctrl+Alt+D",
                 "mac": "Shift+Cmd+Alt+D",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.numerical",
                 "key": "Shift+Ctrl+Alt+N",
                 "mac": "Shift+Cmd+Alt+N",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             },
             {
                 "command": "latex-sympy-calculator.solve",
                 "key": "Shift+Ctrl+Alt+S",
                 "mac": "Shift+Cmd+Alt+S",
-                "when": "editorTextFocus && !editorHasSelection && (editorLangId == latex || editorLangId == markdown)"
+                "when": "editorTextFocus && !editorHasSelection && config.latex-sympy-calculator.autoDetectMath && (editorLangId == latex || editorLangId == markdown)"
             }
         ],
         "menus": {

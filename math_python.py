@@ -23,6 +23,11 @@ _FUNCTIONS = {
         "solveset", "linsolve", "det", "N", "zeros", "ones", "eye",
     )
 }
+_GREEK = {
+    "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
+    "iota", "kappa", "lamda", "mu", "nu", "xi", "omicron", "rho", "sigma",
+    "tau", "upsilon", "phi", "chi", "psi", "omega",
+}
 _METHODS = {
     "subs", "doit", "evalf", "diff", "integrate", "simplify", "expand",
     "det", "inv", "transpose", "rref", "eigenvals", "eigenvects",
@@ -43,6 +48,11 @@ def math_expression(source, session):
         **_FUNCTIONS, "latex": session.latex, "latex2sympy": session.latex2sympy,
         "latex2latex": session.latex2latex,
     }
+    # User functions are mathematical Lambdas created by the core, never
+    # arbitrary Python callables. Keep built-in mathematical names reserved.
+    for name, function in getattr(session, "functions", {}).items():
+        if isinstance(function, sympy.Lambda):
+            functions.setdefault(name, function)
     constants = {"pi": sympy.pi, "E": sympy.E, "I": sympy.I, "oo": sympy.oo}
 
     def has_text(value):
@@ -64,7 +74,7 @@ def math_expression(source, session):
                 return dict(session.variances)
             if node.id in constants:
                 return constants[node.id]
-            if node.id.isascii() and len(node.id) == 1 and node.id.isalpha():
+            if node.id in _GREEK or (node.id.isascii() and len(node.id) == 1 and node.id.isalpha()):
                 return _symbol(node.id, session)
         if isinstance(node, (ast.List, ast.Tuple)):
             values = [evaluate(item) for item in node.elts]

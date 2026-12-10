@@ -131,9 +131,18 @@ test('new core sessions support assumptions, function definitions and nested var
         ])
         assert.equal(await worker.request('latex', 'y'), '4')
         assert.equal(await worker.request('latex', 'f(2)'), '5')
+        assert.equal(await worker.request('python', 'f(2)'), '5')
         assert.equal((await worker.request('context')).assumptions.n.positive, true)
         const integral = await worker.request('latex', '\\int_0^\\pi \\frac{\\cos{(n x)}}{n} dx')
         assert.ok(!integral.includes('cases'))
+        // Exact reported #24 assumptions and LaTeX/Python comparison.
+        await worker.request('assume', { name: 'n', assumptions: { positive: true, nonzero: true } })
+        const latexIntegral = await worker.request('latex', '\\int_{0}^{\\pi}\\frac{\\cos{(n x)}}{n} dx')
+        const pythonIntegral = await worker.request('python', 'latex(integrate(cos(n*x)/n,(x,0,pi)))')
+        assert.equal(latexIntegral, '\\frac{\\sin{(\\pi n)}}{n^{2}}')
+        assert.equal(pythonIntegral, latexIntegral)
+        await worker.request('assume', { name: '\\alpha', assumptions: { positive: true } })
+        assert.equal(await worker.request('python', 'latex(sqrt(alpha**2))'), '\\alpha')
         await worker.request('undefine', 'f')
         assert.equal((await worker.request('context')).functions.f, undefined)
     } finally {

@@ -246,7 +246,7 @@ I
 
 You can calculate a python expression by `Shift + Ctrl + Alt + P`.
 
-This existing command ID and shortcut now accept a restricted mathematical subset of Python/SymPy expressions, not a Python interpreter. Arithmetic, mathematical function calls, lists, dictionaries, stored variables, and common symbolic matrix methods are supported. Statements, imports, arbitrary Python functions, and unrestricted attribute access are not supported. Use a normal Python file or notebook for general Python programming. A trusted workspace and explicit confirmation are still required.
+This existing command ID and shortcut now accept a restricted mathematical subset of Python/SymPy expressions, not a Python interpreter. Arithmetic, mathematical function calls, lists, dictionaries, stored variables, user-defined mathematical functions, and common symbolic matrix methods are supported. Statements, imports, arbitrary Python functions, and unrestricted attribute access are not supported. Use a normal Python file or notebook for general Python programming. A trusted workspace and explicit confirmation are still required.
 
 For example, you can get variances you assigned by:
 
