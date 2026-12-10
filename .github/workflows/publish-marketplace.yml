@@ -1,0 +1,110 @@
+name: Publish Marketplace release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact extension version from package.json
+        required: true
+        type: string
+      publish:
+        description: Publish to Marketplace after successful tests (otherwise dry run)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: ubuntu-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check requested version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: node -e "if (require('./package.json').version !== process.env.RELEASE_VERSION) process.exit(1)"
+      - name: Install public core release
+        run: python -m pip install --index-url https://pypi.org/simple "latex2sympy2==1.9.2"
+      - run: npm ci
+      - run: npm test
+        env:
+          PYTHON_FOR_TESTS: python
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:vscode
+        env:
+          PYTHON_FOR_TESTS: python
+      - run: npm run package -- --out extension.vsix
+      - name: Upgrade smoke test from Marketplace 1.6.0
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: xvfb-run -a npm run test:upgrade
+        env:
+          PYTHON_FOR_TESTS: python
+          VSIX_FOR_TESTS: extension.vsix
+      - name: Upload tested VSIX
+        if: runner.os == 'Linux' && matrix.python == '3.14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-vsix
+          path: extension.vsix
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    needs: test
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked publishing tool
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-vsix
+          path: release
+      - name: Verify tested package identity and version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import zipfile
+          with zipfile.ZipFile("release/extension.vsix") as package:
+              manifest = json.loads(package.read("extension/package.json"))
+          assert manifest["publisher"] == "OrangeX4", "Unexpected publisher"
+          assert manifest["name"] == "latex-sympy-calculator", "Unexpected extension"
+          assert manifest["version"] == os.environ["RELEASE_VERSION"], "Unexpected version"
+          PY
+      - name: Publish tested VSIX with OIDC
+        run: npx --no-install vsce publish --oidc --packagePath release/extension.vsix
