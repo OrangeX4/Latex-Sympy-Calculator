@@ -12,3 +12,5 @@ eslint.config.js
 .github/**
 **/__pycache__/**
 *.vsix
+
+RELEASING.md
