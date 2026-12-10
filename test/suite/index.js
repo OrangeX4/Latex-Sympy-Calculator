@@ -1,10 +1,14 @@
 const assert = require('node:assert/strict')
 const vscode = require('vscode')
 
-async function run() {
-    const document = await vscode.workspace.openTextDocument({ content: '1+2' })
+async function open(content, start = 0, end = content.length, language = 'latex') {
+    const document = await vscode.workspace.openTextDocument({ content, language })
     const editor = await vscode.window.showTextDocument(document)
-    editor.selection = new vscode.Selection(0, 0, 0, 3)
+    editor.selection = new vscode.Selection(document.positionAt(start), document.positionAt(end))
+    return document
+}
+
+async function run() {
     const setting = { darwin: 'mac', linux: 'linux', win32: 'windows' }[process.platform]
     const python = process.env.PYTHON_FOR_TESTS
     if (!python) throw new Error('Set PYTHON_FOR_TESTS to an interpreter with latex2sympy2 installed.')
@@ -18,8 +22,39 @@ async function run() {
     } else {
         await configuration.update(setting, python, true)
     }
+
+    let document = await open('1+2')
     await vscode.commands.executeCommand('latex-sympy-calculator.equal')
     assert.equal(document.getText(), '1+2 = 3')
+
+    document = await open('Text $1+2$ here', 7, 7, 'markdown')
+    await vscode.commands.executeCommand('latex-sympy-calculator.equal')
+    assert.equal(document.getText(), 'Text $1+2 = 3$ here')
+
+    document = await open('\\[\n1+2\n\\]')
+    await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+    assert.equal(document.getText(), '\\[\n3\n\\]')
+
+    document = await open('\\begin{aligned}\nx+y&=3\\\\\nx-y&=1\n\\end{aligned}')
+    await vscode.commands.executeCommand('latex-sympy-calculator.solve')
+    assert.match(document.getText(), /x = 2/)
+    assert.match(document.getText(), /y = 1/)
+    assert.match(document.getText(), /\\begin\{aligned\}/)
+
+    await open('x=3')
+    await vscode.commands.executeCommand('latex-sympy-calculator.define')
+    document = await open('x+1')
+    await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+    assert.equal(document.getText(), '4')
+
+    // The previous release's window-wide session remains the default, while
+    // the explicitly selected document scope must isolate different documents.
+    await configuration.update('sessionScope', 'document', true)
+    await open('x=9')
+    await vscode.commands.executeCommand('latex-sympy-calculator.define')
+    document = await open('x+1')
+    await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+    assert.equal(document.getText(), 'x + 1')
 }
 
 module.exports = { run }

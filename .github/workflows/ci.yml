@@ -34,7 +34,7 @@ jobs:
         run: xvfb-run -a npm run test:vscode
         env:
           PYTHON_FOR_TESTS: python
-      - name: Upgrade smoke test from Marketplace 1.6.0
+      - name: Upgrade smoke test from Marketplace 1.7.0
         if: runner.os == 'Linux' && matrix.python == '3.12'
         run: xvfb-run -a npm run test:upgrade
         env:

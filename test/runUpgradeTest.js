@@ -6,7 +6,7 @@ const { spawnSync } = require('node:child_process')
 const { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } = require('@vscode/test-electron')
 
 const identifier = 'OrangeX4.latex-sympy-calculator'
-const previousVersion = '1.6.0'
+const previousVersion = '1.7.0'
 const expectedVersion = require('../package.json').version
 
 async function main() {
@@ -62,9 +62,14 @@ async function main() {
             const config = manifest.contributes.configuration
             return (Array.isArray(config) ? config : [config]).flatMap(c => Object.keys(c.properties)).sort()
         }
-        assert.deepEqual(commands(candidate.manifest), commands(previous))
-        assert.deepEqual(settings(candidate.manifest), settings(previous))
-        assert.deepEqual(candidate.manifest.contributes.keybindings, previous.contributes.keybindings)
+        assert.ok(commands(previous).every(command => commands(candidate.manifest).includes(command)))
+        assert.ok(settings(previous).every(setting => settings(candidate.manifest).includes(setting)))
+        for (const previousBinding of previous.contributes.keybindings) {
+            assert.ok(candidate.manifest.contributes.keybindings.some(binding =>
+                binding.command === previousBinding.command && binding.key === previousBinding.key &&
+                binding.mac === previousBinding.mac && binding.when.startsWith(previousBinding.when)),
+            'Preserve existing shortcut: ' + previousBinding.command)
+        }
         await runTests({
             vscodeExecutablePath: executable,
             extensionDevelopmentPath: candidate.dir,

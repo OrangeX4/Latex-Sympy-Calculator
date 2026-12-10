@@ -22,7 +22,7 @@ PS: If you want to install the extension, **PLEASE READ THE INSTALL DESCRIPTION!
 
 ## Install
 
-Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Use latex2sympy2 1.9.2 or newer in the 1.x series; Python 3.12, 3.13 and 3.14 are tested with 1.9.2.
+Install Python and the [`latex2sympy2`](https://github.com/OrangeX4/latex2sympy2) library in the same interpreter that VS Code uses. Python 3.12, 3.13 and 3.14 are supported. Basic calculations remain compatible with latex2sympy2 1.9.2. The new calculator-session API is required for function definitions and per-symbol assumptions.
 
 ```sh
 python3 -m pip install -U "latex2sympy2>=1.9.2,<2"
@@ -51,6 +51,12 @@ For Remote - SSH or Remote - WSL, install the extension and Python dependency on
 ## Usage
 
 ![](./latex2sympy.gif)
+
+### Select math or place the cursor inside it
+
+The calculator recognizes `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, and common equation environments. Selecting the delimiters is optional; they are preserved in edited output. In LaTeX or Markdown files you may also use the standard shortcuts while the cursor is inside math, or choose **Latex-Sympy-Calculator: Choose mathematical calculation** from the editor context menu.
+
+The original shortcuts are preserved for selected expressions (excluding Typst files, which have their own calculator extension). Disable cursor detection with `latex-sympy-calculator.autoDetectMath` if you prefer explicit selections.
 
 ### Latex to Latex
 
@@ -110,7 +116,20 @@ You can **SELECT** some text, and press `Shift + Ctrl + Alt + N` (numerical) to 
 1.41421356237310
 ```
 
-### Solve Equation
+### Solve equations and systems
+
+Select an equality, inequality, or a system of equations and choose **Solve selected equations or inequalities** (`Shift+Ctrl+Alt+S`, or `Shift+Cmd+Alt+S` on macOS). Unlike the legacy evaluation command, explicit Solve treats `=` as equality without defining a stored variable. For example:
+
+```latex
+\begin{aligned}
+x+y &= 3 \\
+x-y &= 1
+\end{aligned}
+```
+
+The result is a list of solutions, including `x = 2` and `y = 1`. Select the whole aligned block (or put the cursor inside it). For ordinary simplification, select a single equation row rather than the whole block. One-variable inequalities are also supported.
+
+### Solve Equation (legacy shortcut)
 
 ``` latex
 # Before
@@ -149,6 +168,27 @@ You can **SELECT** matrix, then press `Shift + Ctrl + Alt + T` to transform it t
 \end{bmatrix} \to \begin{bmatrix}1 & 0 & -1\\0 & 1 & 2\\0 & 0 & 0\end{bmatrix}
 ```
 <img src="./matrix-transformation-example.png" width="200">
+
+### Calculator context, definitions and assumptions
+
+Existing variable commands and the window-wide session are preserved. Set `latex-sympy-calculator.sessionScope` to `document` to keep separate sessions for open documents (closed documents lose their in-memory state).
+
+The **Define** command accepts `x = 2`, `x := 2` and, with the new calculator-session core, mathematical functions such as `f(t) := t^2+1`. **Set symbol assumptions** allows you to choose properties such as positive, nonzero, integer, real, or finite. The assumptions affect normal LaTeX calculations as well as the mathematical Python command.
+
+Use **Inspect calculator context** to view variables, functions, and assumptions in the calculator Output channel, or **Remove stored mathematical definition** to remove an individual entry. The original Show/Reset Current Variances and complex-number commands continue to work.
+
+For reproducible mathematics, put definitions in explicit LaTeX comment directives:
+
+```latex
+% calc: x = 3
+% calc: y := x+1
+% calc: f(t) := t^2+1
+% calc: assume n positive, integer
+```
+
+Choose **Reimport current document definitions** to replace the current session definitions. Only these explicit directives within the current document are read; there is no execution of document code or implicit file loading. If a definition fails, the previous session remains intact and the error identifies its line.
+
+Set `latex-sympy-calculator.numericalDigits` (2–100, default 15) for numerical approximation precision.
 
 ### Variances
 
@@ -206,7 +246,7 @@ I
 
 You can calculate a python expression by `Shift + Ctrl + Alt + P`.
 
-**You can use SymPy expressions in it.** This command runs the selected Python code in your configured interpreter and requires a trusted workspace and explicit confirmation. Only run expressions you trust.
+This existing command ID and shortcut now accept a restricted mathematical subset of Python/SymPy expressions, not a Python interpreter. Arithmetic, mathematical function calls, lists, dictionaries, stored variables, and common symbolic matrix methods are supported. Statements, imports, arbitrary Python functions, and unrestricted attribute access are not supported. Use a normal Python file or notebook for general Python programming. A trusted workspace and explicit confirmation are still required.
 
 For example, you can get variances you assigned by:
 
@@ -231,14 +271,10 @@ solve([2 * x - y - 3, 3 * x + y - 7],[x, y]) = {x: 2, y: 1}
 Convert latex to sympy and convert sympy to latex:
 
 ``` python
-# Latex to Sympy
-expr = latex2sympy(r'x^2 + 3x + 1')
-
-# Sympy to Latex
-latex = latex(expr)
-
-# Latex to Latex
-result = latex2latex(r'\frac{d}{dx}(x^3+x^2+1)')
+# Select one expression at a time:
+latex2sympy(r'x^2 + 3x + 1')
+latex(latex2sympy(r'x^2 + 3x + 1'))
+latex2latex(r'\frac{d}{dx}(x^3+x^2+1)')
 ```
 
 **For example, you can calculator eigenvector with problem solving process:**
