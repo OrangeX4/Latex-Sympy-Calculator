@@ -85,6 +85,24 @@ async function run() {
         await vscode.commands.executeCommand('latex-sympy-calculator.replace')
         assert.equal(document.getText(), '6 x')
     }
+
+    if (process.env.REQUIRE_CORE_V2 === '1') {
+        await open('a=2')
+        await vscode.commands.executeCommand('latex-sympy-calculator.define')
+        document = await open('u+a=4')
+        await vscode.commands.executeCommand('latex-sympy-calculator.solve')
+        assert.match(document.getText(), /u = 2/)
+        document = await open('u+1')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), 'u + 1')
+
+        document = await open('\\operatorname{conj}(3+4I)')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '3 - 4 i')
+        document = await open('\\int x_1 dx_1')
+        await vscode.commands.executeCommand('latex-sympy-calculator.replace')
+        assert.equal(document.getText(), '\\frac{x_{1}^{2}}{2}')
+    }
 }
 
 module.exports = { run }

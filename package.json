@@ -4,7 +4,7 @@
     "publisher": "OrangeX4",
     "description": "Convert Latex to Sympy and calculate it in Latex or Markdown.",
     "icon": "icon.png",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "engines": {
         "vscode": "^1.57.0"
     },
